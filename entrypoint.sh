@@ -1,12 +1,10 @@
 #!/bin/bash
 
-
 echo "══════════════════════════════════════════════════"
 echo "🇪🇬 PropertyFinder Service Starting"
 echo "   Time: $(date -u)"
 echo "══════════════════════════════════════════════════"
 
-# Export env vars with proper shell quoting (URIs with @ ? & break plain sourcing)
 env | while IFS='=' read -r k v; do
     [[ "$k" == "no_proxy" || "$k" == "_" ]] && continue
     printf 'export %s=%q\n' "$k" "$v"
@@ -17,19 +15,15 @@ cat > /etc/cron.d/propertyfinder <<'CRON'
 SHELL=/bin/bash
 PATH=/usr/local/bin:/usr/bin:/bin
 
-# Scraper — every 6h (Playwright browser, slow — needs multiple passes)
-0 */6 * * * root /app/runner.sh scraper >> /app/logs/cron.log 2>&1
-
-# Cleaner — every 6h, 30 min after scraper
-30 */6 * * * root /app/runner.sh cleaner >> /app/logs/cron.log 2>&1
+# Scraper — every hour (incremental: skips already-scraped listings)
+0 * * * * root /app/runner.sh >> /app/logs/cron.log 2>&1
 
 CRON
 
 chmod 0644 /etc/cron.d/propertyfinder
 
 echo "✅ Cron schedule installed:"
-echo "   */6h      🕷️  Scraper (every 6 hours — Playwright)"
-echo "   */6h+30m  🧹 Cleaner (after scraper)"
+echo "   Every hour  🕷️  Scraper (incremental)"
 echo ""
 
 echo "🔌 Testing MongoDB..."
@@ -43,10 +37,8 @@ c.close()
 " || echo "  ❌ MongoDB connection failed"
 
 echo ""
-echo "🔄 Running initial jobs on startup..."
-
-/app/runner.sh scraper  || echo "⚠️  Scraper startup failed — will retry via cron"
-/app/runner.sh cleaner  || echo "⚠️  Cleaner startup failed — will retry via cron"
+echo "🔄 Running initial scrape on startup..."
+/app/runner.sh || echo "⚠️  Startup scrape failed — will retry via cron"
 
 echo "══════════════════════════════════════════════════"
 echo "✅ Startup complete — cron daemon starting"

@@ -22,7 +22,6 @@ from playwright.async_api import async_playwright
 from bs4 import BeautifulSoup
 from pymongo import MongoClient, UpdateOne
 from dotenv import load_dotenv
-from storage import upload_image_from_bytes, _b2_configured
 import logging
 log = logging.getLogger("scraper")
 
@@ -439,23 +438,7 @@ async def scrape_one_listing(page, en_url: str) -> dict | None:
         ar_doc = parse_detail(html_ar, en_url.replace("/en/plp/", "/ar/plp/"), lang="ar")
         doc.update(ar_doc)
 
-    # ── Upload captured images to B2 ─────────────────────────────────
-    if doc.get("images") and _b2_configured():
-        prop_id = doc.get("property_id") or en_url
-        uploaded = []
-        for i, img_url in enumerate(doc["images"]):
-            parts = img_url.rstrip("/").split("/")
-            uuid = parts[-2] if len(parts) >= 2 else ""
-            item = captured.get(uuid)
-            if item:
-                data, ct = item
-                b2_url = upload_image_from_bytes("propertyfinder", prop_id, img_url, data, ct, i)
-                uploaded.append(b2_url)
-            else:
-                log.warning(f"Image not captured for {img_url[:80]}")
-                uploaded.append(img_url)
-        doc["images"] = uploaded or None
-
+    # Raw images — B2 upload handled by unified cleaner
     return doc
 
 
